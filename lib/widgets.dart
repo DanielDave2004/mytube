@@ -1,22 +1,145 @@
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:video_player/video_player.dart';
 
 import 'storage.dart';
 import 'theme.dart';
 import 'video.dart';
 
-void about(BuildContext context) => showAboutDialog(
-  context: context,
-  applicationName: 'MyTube',
-  applicationVersion: '1.0.0',
-  children: [
-    const Text(
-      'Portfolio Demo Project\nBrowse and play videos stored on your Android device.',
+Future<void> about(BuildContext context) async {
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      final scheme = Theme.of(dialogContext).colorScheme;
+      final muted = mutedColorOf(dialogContext);
+
+      final compact =
+          MediaQuery.sizeOf(dialogContext).height < 500 ||
+          MediaQuery.textScalerOf(dialogContext).scale(16) > 22;
+      return AlertDialog(
+        scrollable: compact,
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.sizeOf(dialogContext).width < 340 ? 20 : 40,
+          vertical: compact ? 8 : 24,
+        ),
+
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        icon: Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Image.asset(
+              'assets/images/app_icon/icon.png',
+              width: 64,
+              height: 64,
+            ),
+          ),
+        ),
+        title: const Text(
+          'MyTube',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Text(
+                  'Version 1.0.0 · Portfolio Demo',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: muted),
+                ),
+              ),
+
+              const SizedBox(height: 8),
+              for (final (icon, label) in const [
+                (Icons.play_circle_outline, 'Play videos offline'),
+                (Icons.folder_outlined, 'Search or browse folders'),
+                (Icons.speed, 'Seek and adjust speed'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(icon, size: 20, color: scheme.secondary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(label, style: const TextStyle(height: 1.4)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size(110, 44),
+              textStyle: const TextStyle(
+                fontFamily: 'Roboto',
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+            ),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Got it'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+void showVideoDetails(BuildContext context, ClipInfo video) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(video.name, maxLines: 3, overflow: TextOverflow.ellipsis),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final entry in {
+              'Folder': video.folder,
+              'Duration': clock(video.duration),
+              'Resolution': video.dimensions,
+              'File size': video.size,
+            }.entries)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        entry.key,
+                        style: TextStyle(color: mutedColorOf(ctx)),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(entry.value, textAlign: TextAlign.end),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Close'),
+        ),
+      ],
     ),
-  ],
-);
+  );
+}
 
 void showMessage(GlobalKey<ScaffoldMessengerState> messenger, String text) {
   messenger.currentState
@@ -25,21 +148,6 @@ void showMessage(GlobalKey<ScaffoldMessengerState> messenger, String text) {
       SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
     );
 }
-
-Widget playButton(VideoPlayerController player) => IconButton(
-  tooltip: player.value.isPlaying ? 'Pause' : 'Play',
-  icon: Icon(
-    player.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-  ),
-  onPressed: () async {
-    if (player.value.isPlaying) {
-      await player.pause();
-      return;
-    }
-    if (player.value.isCompleted) await player.seekTo(Duration.zero);
-    await player.play();
-  },
-);
 
 class Cover extends StatefulWidget {
   const Cover(this.video, {super.key, this.time = true});
@@ -106,16 +214,15 @@ class VideoTile extends StatelessWidget {
   const VideoTile({
     super.key,
     required this.video,
-    required this.liked,
-    required this.active,
+
     required this.grid,
-    required this.favorite,
+
     required this.play,
   });
   final ClipInfo video;
-  final bool liked, active;
+
   final bool grid;
-  final ValueChanged<ClipInfo> favorite;
+
   final ValueChanged<ClipInfo> play;
   @override
   Widget build(BuildContext context) {
@@ -127,11 +234,7 @@ class VideoTile extends StatelessWidget {
           video.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: active ? Theme.of(context).colorScheme.secondary : null,
-          ),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
         Text(
@@ -147,52 +250,23 @@ class VideoTile extends StatelessWidget {
         ),
       ],
     );
-    final menu = PopupMenuButton<int>(
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 170),
-      onSelected: (i) {
-        if (i == 0) {
-          favorite(video);
-          return;
-        }
-        showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(video.name),
-            content: Text(
-              '${video.folder}\n${video.dimensions}\n${video.size}\n${clock(video.duration)}',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Close'),
-              ),
-            ],
-          ),
-        );
-      },
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: 0,
-          child: Text(liked ? 'Remove from Favorites' : 'Add to Favorites'),
-        ),
-        const PopupMenuItem(value: 1, child: Text('Details')),
-      ],
 
-      tooltip: 'More',
-      icon: const Icon(Icons.more_vert, size: 20),
+    final details = IconButton(
+      tooltip: 'Video Details',
+      padding: EdgeInsets.zero,
       style: IconButton.styleFrom(
-        minimumSize: Size(grid ? 30 : 48, 40),
+        minimumSize: Size(grid ? 32 : 44, 40),
         tapTargetSize: grid
             ? MaterialTapTargetSize.shrinkWrap
             : MaterialTapTargetSize.padded,
       ),
+      icon: Icon(Icons.info_outline, size: 20, color: mutedColorOf(context)),
+      onPressed: () => showVideoDetails(context, video),
     );
     return LibraryCard(
-      active: active,
       child: InkWell(
         onTap: () => play(video),
-        onLongPress: () => favorite(video),
+        onLongPress: () => showVideoDetails(context, video),
         child: Padding(
           padding: EdgeInsets.all(grid ? 10 : 12),
           child: grid
@@ -204,7 +278,7 @@ class VideoTile extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(child: label),
-                        menu,
+                        details,
                       ],
                     ),
                   ],
@@ -219,23 +293,7 @@ class VideoTile extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Expanded(child: label),
-                    IconButton(
-                      constraints: const BoxConstraints(
-                        minWidth: 32,
-                        minHeight: 40,
-                      ),
-                      padding: EdgeInsets.zero,
-                      tooltip: liked ? 'Remove from favorites' : 'Favorite',
-                      icon: Icon(
-                        liked ? Icons.star : Icons.star_border,
-                        size: 20,
-                        color: liked
-                            ? Theme.of(context).colorScheme.secondary
-                            : mutedColorOf(context),
-                      ),
-                      onPressed: () => favorite(video),
-                    ),
-                    menu,
+                    details,
                   ],
                 ),
         ),
@@ -245,19 +303,16 @@ class VideoTile extends StatelessWidget {
 }
 
 class LibraryCard extends StatelessWidget {
-  const LibraryCard({super.key, required this.child, this.active = false});
+  const LibraryCard({super.key, required this.child});
   final Widget child;
-  final bool active;
+
   @override
   Widget build(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surface,
     clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
-      side: BorderSide(
-        color: active ? red : borderColorOf(context),
-        width: active ? 1.5 : 1,
-      ),
+      side: BorderSide(color: borderColorOf(context)),
     ),
     child: child,
   );

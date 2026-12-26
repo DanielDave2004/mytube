@@ -19,7 +19,6 @@ class LibraryView extends StatelessWidget {
     super.key,
     required this.store,
     required this.videos,
-    required this.currentUri,
     required this.tab,
     required this.title,
     required this.bucket,
@@ -34,7 +33,6 @@ class LibraryView extends StatelessWidget {
   });
   final LibraryStore store;
   final List<ClipInfo> videos;
-  final String? currentUri;
   final int tab;
   final String title;
   final String? bucket;
@@ -48,36 +46,17 @@ class LibraryView extends StatelessWidget {
   final ValueChanged<ClipInfo> play;
   bool get grid => store.grid;
   int get sort => store.sort;
-  List<String> get stars => store.stars;
-  List<String> get history => store.history;
-  Widget tile(ClipInfo video) => VideoTile(
-    video: video,
-    active: currentUri == video.uri,
-    grid: grid,
-    liked: stars.contains(video.uri),
-    play: play,
-    favorite: (v) {
-      store.toggleFavorite(v);
-      changed();
-    },
-  );
+  Widget tile(ClipInfo video) =>
+      VideoTile(video: video, grid: grid, play: play);
   List<ClipInfo> get filtered {
     final query = search.text.trim().toLowerCase();
     var result = videos
         .where(
           (v) =>
               v.name.toLowerCase().contains(query) &&
-              (tab != 3 || stars.contains(v.uri)) &&
               (bucket == null || bucket == v.bucket),
         )
         .toList();
-    if (tab == 2) {
-      final byUri = {for (final v in result) v.uri: v};
-      return [
-        for (final id in history)
-          if (byUri.containsKey(id)) byUri[id]!,
-      ];
-    }
     switch (sort) {
       case 1:
         return result.reversed.toList();
@@ -146,11 +125,7 @@ class LibraryView extends StatelessWidget {
             textInputAction: TextInputAction.search,
             onChanged: (_) => changed(),
             decoration: InputDecoration(
-              hintText: tab == 3
-                  ? 'Search favorites'
-                  : tab == 2
-                  ? 'Search history'
-                  : 'Search videos',
+              hintText: 'Search videos',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: search.text.isEmpty
                   ? null
@@ -194,21 +169,21 @@ class LibraryView extends StatelessWidget {
                   '${list.length} video${list.length == 1 ? "" : "s"}',
                   style: TextStyle(fontSize: 13, color: mutedColorOf(context)),
                 ),
-                if (tab != 2)
-                  PopupMenuButton<int>(
-                    tooltip: 'Sort',
-                    icon: const Icon(Icons.sort),
-                    initialValue: sort,
-                    onSelected: (i) {
-                      store.sort = i;
-                      changed();
-                      store.save();
-                    },
-                    itemBuilder: (_) => [
-                      for (int i = 0; i < sorts.length; i++)
-                        PopupMenuItem(value: i, child: Text(sorts[i])),
-                    ],
-                  ),
+
+                PopupMenuButton<int>(
+                  tooltip: 'Sort',
+                  icon: const Icon(Icons.sort),
+                  initialValue: sort,
+                  onSelected: (i) {
+                    store.sort = i;
+                    changed();
+                    store.save();
+                  },
+                  itemBuilder: (_) => [
+                    for (int i = 0; i < sorts.length; i++)
+                      PopupMenuItem(value: i, child: Text(sorts[i])),
+                  ],
+                ),
                 if (tab != 1 || bucket != null)
                   IconButton(
                     tooltip: grid ? 'List View' : 'Grid View',
@@ -234,10 +209,6 @@ class LibraryView extends StatelessWidget {
                           child: Text(
                             search.text.isNotEmpty
                                 ? 'No matching videos'
-                                : tab == 2
-                                ? 'No watch history'
-                                : tab == 3
-                                ? 'No favorites yet'
                                 : 'No videos found',
                           ),
                         ),

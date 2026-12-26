@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:video_player/video_player.dart';
 
 import 'library.dart';
-import 'mini_player.dart';
+
 import 'player.dart';
 import 'settings.dart';
 import 'storage.dart';
@@ -12,14 +11,11 @@ import 'widgets.dart';
 
 void main() => runApp(const MyTube());
 
-const tabs = ['Videos', 'Folders', 'History', 'Favorites', 'Settings'];
-// History and Favorites are drawer-only views of the Videos library.
-const bottomTabs = [0, 1, 4];
+const tabs = ['Videos', 'Folders', 'Settings'];
 const tabIcons = [
   VideoTabIcon(),
   Icon(Icons.folder_outlined),
-  Icon(Icons.history),
-  Icon(Icons.star_border),
+
   Icon(Icons.settings_outlined),
 ];
 
@@ -36,13 +32,10 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
   List<ClipInfo> videos = [];
   final store = LibraryStore();
   int tab = 0;
-  bool busy = true, opening = false, scanning = false;
+  bool busy = true, scanning = false;
   void changed() => setState(() {});
   String? bucket, error;
   String access = 'unknown';
-  ClipInfo? current;
-  VideoPlayerController? player;
-
   @override
   void initState() {
     super.initState();
@@ -92,7 +85,7 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     search.dispose();
-    player?.dispose();
+
     super.dispose();
   }
 
@@ -101,51 +94,11 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
     bucket = null;
     search.clear();
   });
-  void close() {
-    final old = player;
-    setState(() {
-      player = null;
-      current = null;
-    });
-    old?.dispose();
-  }
 
-  Future<void> play(ClipInfo video) async {
-    if (opening) return;
-    if (current?.uri != video.uri || player!.value.hasError) {
-      close();
-      setState(() => opening = true);
-      final next = VideoPlayerController.contentUri(Uri.parse(video.uri));
-      try {
-        await next.initialize();
-        if (!mounted) {
-          await next.dispose();
-          return;
-        }
-        await next.play();
-        if (!mounted) {
-          await next.dispose();
-          return;
-        }
-        player = next;
-        current = video;
-        store.record(video);
-      } catch (_) {
-        await next.dispose();
-        showMessage(
-          messenger,
-          'Cannot play this file. Check its format and video access.',
-        );
-        return;
-      } finally {
-        if (mounted) setState(() => opening = false);
-      }
-    }
-    if (mounted) {
-      await nav.currentState!.push(
-        MaterialPageRoute(builder: (_) => PlayerPage(video, player!)),
-      );
-    }
+  void play(ClipInfo video) {
+    nav.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => PlayerPage(video)),
+    );
   }
 
   @override
@@ -184,52 +137,39 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
           drawer: buildDrawer(context),
           body: SafeArea(
             bottom: false,
-            child: Column(
-              children: [
-                if (opening) const LinearProgressIndicator(color: red),
-                Expanded(
-                  child: tab == 4
-                      ? SettingsPage(
-                          store: store,
-                          access: access,
-                          changed: changed,
-                          refresh: () async {
-                            await scan();
-                            if (mounted) select(0);
-                          },
-                        )
-                      : LibraryView(
-                          store: store,
-                          videos: videos,
-                          currentUri: current?.uri,
-                          tab: tab,
-                          title: tabs[tab],
-                          bucket: bucket,
-                          error: error,
-                          access: access,
-                          busy: busy,
-                          search: search,
-                          changed: changed,
-                          scan: scan,
-                          play: play,
-                          openFolder: (id) {
-                            if (id == null) {
-                              select(1);
-                            } else {
-                              setState(() => bucket = id);
-                            }
-                          },
-                        ),
-                ),
-                if (player != null)
-                  MiniPlayer(
-                    controller: player!,
-                    video: current!,
+            child: tab == 2
+                ? SettingsPage(
+                    videoCount: videos.length,
+                    store: store,
+                    access: access,
+                    changed: changed,
+                    refresh: () async {
+                      await scan();
+                      if (mounted) select(0);
+                    },
+                  )
+                : LibraryView(
+                    store: store,
+                    videos: videos,
+
+                    tab: tab,
+                    title: tabs[tab],
+                    bucket: bucket,
+                    error: error,
+                    access: access,
+                    busy: busy,
+                    search: search,
+                    changed: changed,
+                    scan: scan,
                     play: play,
-                    close: close,
+                    openFolder: (id) {
+                      if (id == null) {
+                        select(1);
+                      } else {
+                        setState(() => bucket = id);
+                      }
+                    },
                   ),
-              ],
-            ),
           ),
           bottomNavigationBar: DecoratedBox(
             decoration: BoxDecoration(
@@ -238,12 +178,10 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
             child: Padding(
               padding: const EdgeInsets.only(top: 1),
               child: NavigationBar(
-                selectedIndex: bottomTabs.contains(tab)
-                    ? bottomTabs.indexOf(tab)
-                    : 0,
-                onDestinationSelected: (index) => select(bottomTabs[index]),
+                selectedIndex: tab,
+                onDestinationSelected: select,
                 destinations: [
-                  for (final i in bottomTabs)
+                  for (int i = 0; i < tabs.length; i++)
                     NavigationDestination(
                       icon: tabIcons[i],
                       selectedIcon: i == 0
@@ -303,14 +241,8 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
       ),
     );
 
-    final favorites = videos.where((v) => store.stars.contains(v.uri)).length;
     final folders = videos.map((v) => v.bucket).toSet().length;
-    final counts = [
-      videos.length,
-      folders,
-      videos.where((v) => store.history.contains(v.uri)).length,
-      favorites,
-    ];
+    final counts = [videos.length, folders];
     Widget destination(int i) => Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: ListTile(
@@ -323,7 +255,7 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
           tabs[i],
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        trailing: i < 4
+        trailing: i < counts.length
             ? Text(
                 '${counts[i]}',
                 style: const TextStyle(fontWeight: FontWeight.w700),
@@ -400,14 +332,14 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
                     child: Row(
                       children: [
                         statistic('Videos', videos.length),
-                        statistic('Favorites', favorites),
+
                         statistic('Folders', folders),
                       ],
                     ),
                   ),
                   Divider(height: 1, color: border),
                   section('Library'),
-                  for (int i = 0; i < 4; i++) destination(i),
+                  for (int i = 0; i < counts.length; i++) destination(i),
                   Divider(height: 16, color: border),
                   section('Management'),
                   ListTile(
@@ -418,7 +350,7 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
                       scan();
                     },
                   ),
-                  destination(4),
+                  destination(2),
                 ],
               ),
             ),

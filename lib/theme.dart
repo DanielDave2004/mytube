@@ -10,7 +10,7 @@ class VideoColors {
   final Color border;
   final Color muted; // video metadata
   final Color text;
-  final Color strong; // accent bars, stars, focus borders
+  final Color strong; // accent bars, focus borders
   final Color soft; // text buttons, selected drawer item
   final Color selectedTint; // highlight behind the selected drawer item
 

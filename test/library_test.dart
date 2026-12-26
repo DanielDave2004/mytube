@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mytube/main.dart';
@@ -20,29 +22,14 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(media, null));
     final store = LibraryStore();
     await store.load();
-    expect(store.history, ['a', 'b']);
-    expect(store.stars, ['a']);
-    store.record(
-      ClipInfo({
-        'uri': 'b',
-        'duration': 1000,
-        'bytes': 500,
-        'width': 320,
-        'height': 240,
-      }),
-    );
-    await tester.pump();
+    expect(jsonDecode(saved), {'dark': true, 'grid': false, 'sort': 2});
+    store.grid = true;
+    await store.save();
     final restored = LibraryStore();
     await restored.load();
-    expect(restored.history, ['b', 'a']);
+    expect(restored.grid, isTrue);
     expect(restored.dark, isTrue);
-    expect(restored.grid, isFalse);
     expect(restored.sort, 2);
-    restored.clearHistory();
-    await tester.pump();
-    await store.load();
-    expect(store.history, isEmpty);
-    expect(store.stars, ['a']);
   });
 
   test('duration labels preserve hours', () {
@@ -50,7 +37,9 @@ void main() {
     expect(clock(const Duration(seconds: 3723)), '1:02:03');
   });
 
-  testWidgets('browse, search, favorite and switch layouts', (tester) async {
+  testWidgets('browse, search, switch layouts and manage settings', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -96,22 +85,27 @@ void main() {
     expect(find.byType(GridView), findsOneWidget);
     await tester.tap(find.byTooltip('List View'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.star_border).first);
+
+    expect(find.byIcon(Icons.star_border), findsNothing);
+    await tester.tap(find.byTooltip('Video Details'));
+    await tester.pumpAndSettle();
+    expect(find.text('Resolution'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('About'));
+    await tester.pumpAndSettle();
+    expect(find.text('Version 1.0.0 · Portfolio Demo'), findsOneWidget);
+    expect(find.text('Play videos offline'), findsOneWidget);
+    expect(find.text('Search or browse folders'), findsOneWidget);
+    expect(find.text('Seek and adjust speed'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Favorites'));
+    expect(find.text('History'), findsNothing);
+    expect(find.text('Favorites'), findsNothing);
+    await tester.tap(find.byTooltip('Close Menu'));
     await tester.pumpAndSettle();
-    expect(find.text('Coast'), findsOneWidget);
-    expect(find.text('City'), findsNothing);
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'History'));
-    await tester.pumpAndSettle();
-    expect(find.text('No watch history'), findsOneWidget);
-    await tester.tap(find.text('Videos'));
-    await tester.pumpAndSettle();
-    expect(find.text('All Videos'), findsOneWidget);
     await tester.tap(find.text('Folders'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Camera'));
@@ -119,7 +113,24 @@ void main() {
     expect(find.text('City'), findsOneWidget);
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    expect(find.text('Grid View'), findsNothing);
+    expect(find.text('Clear History'), findsNothing);
+    expect(find.text('Storage'), findsOneWidget);
+    expect(find.text('Local Videos'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Off'), findsOneWidget);
+    expect(find.byType(Switch), findsOneWidget);
     await tester.tap(find.text('Dark Mode'));
+    await tester.pumpAndSettle();
+    expect(find.text('On'), findsOneWidget);
+    await tester.tap(find.text('MyTube 1.0.0'));
+    await tester.pumpAndSettle();
+    expect(find.text('Got it'), findsOneWidget);
+    tester.view.physicalSize = const Size(720, 320);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(360, 720);
     await tester.pumpAndSettle();
     expect(
       Theme.of(tester.element(find.text('Dark Mode'))).brightness,
