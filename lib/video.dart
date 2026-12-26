@@ -1,3 +1,5 @@
+import 'dart:math';
+
 String clock(Duration d) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${d.inHours > 0 ? "${d.inHours}:" : ""}${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
@@ -5,7 +7,8 @@ String clock(Duration d) {
 
 class ClipInfo {
   ClipInfo(Map data)
-    : uri = data['uri'],
+    : resolution = '${min(data["width"] as int, data["height"] as int)}p',
+      uri = data['uri'],
       name = (data['title'] as String? ?? 'Untitled').replaceFirst(
         RegExp(r'\.[^.]+$'),
         '',
@@ -15,7 +18,7 @@ class ClipInfo {
       folder = data['folder'] ?? 'Other',
       bucket = data['bucket'] ?? 'other',
       dimensions = '${data["width"]}×${data["height"]}';
-  final String uri, name, folder, bucket, dimensions;
+  final String uri, name, folder, bucket, dimensions, resolution;
   final Duration duration;
   final int bytes;
   String get size => bytes >= 1073741824

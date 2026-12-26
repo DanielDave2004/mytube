@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'video.dart';
+import 'widgets.dart';
+import 'theme.dart';
 
 List<List<ClipInfo>> groupByFolder(List<ClipInfo> videos) {
   final folders = <String, List<ClipInfo>>{};
@@ -20,12 +22,36 @@ class FolderList extends StatelessWidget {
     itemCount: groups.length,
     itemBuilder: (_, i) {
       final group = groups[i];
-      return ListTile(
-        leading: const Icon(Icons.folder_outlined),
-        title: Text(group.first.folder),
-        subtitle: Text('${group.length} video${group.length == 1 ? "" : "s"}'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => onOpen(group.first.bucket),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: LibraryCard(
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            leading: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: selectedTintOf(context),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.folder_outlined,
+                color: selectedColorOf(context),
+              ),
+            ),
+            title: Text(
+              group.first.folder,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              '${group.length} video${group.length == 1 ? "" : "s"}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => onOpen(group.first.bucket),
+          ),
+        ),
       );
     },
   );

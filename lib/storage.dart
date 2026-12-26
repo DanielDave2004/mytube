@@ -7,13 +7,13 @@ import 'video.dart';
 const media = MethodChannel('mytube/media');
 
 class LibraryStore {
-  bool dark = false, grid = true;
+  bool dark = false, grid = false;
   int sort = 0;
   List<String> stars = [], history = [];
   Future<void> load() async {
     final data = jsonDecode(await media.invokeMethod<String>('load') ?? '{}');
     dark = data['dark'] ?? false;
-    grid = data['grid'] ?? true;
+    grid = data['grid'] ?? false;
     sort = data['sort'] ?? 0;
     stars = List<String>.from(data['stars'] ?? []);
     history = List<String>.from(data['history'] ?? []);

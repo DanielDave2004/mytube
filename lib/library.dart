@@ -19,6 +19,7 @@ class LibraryView extends StatelessWidget {
     super.key,
     required this.store,
     required this.videos,
+    required this.currentUri,
     required this.tab,
     required this.title,
     required this.bucket,
@@ -33,6 +34,7 @@ class LibraryView extends StatelessWidget {
   });
   final LibraryStore store;
   final List<ClipInfo> videos;
+  final String? currentUri;
   final int tab;
   final String title;
   final String? bucket;
@@ -50,6 +52,7 @@ class LibraryView extends StatelessWidget {
   List<String> get history => store.history;
   Widget tile(ClipInfo video) => VideoTile(
     video: video,
+    active: currentUri == video.uri,
     grid: grid,
     liked: stars.contains(video.uri),
     play: play,
@@ -129,35 +132,40 @@ class LibraryView extends StatelessWidget {
         : tab == 0
         ? 'All Videos'
         : title;
+    OutlineInputBorder pill(Color color, double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(28),
+      borderSide: BorderSide(color: color, width: width),
+    );
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Column(
         children: [
           TextField(
             controller: search,
+            textInputAction: TextInputAction.search,
             onChanged: (_) => changed(),
             decoration: InputDecoration(
-              hintText: 'Search videos',
+              hintText: tab == 3
+                  ? 'Search favorites'
+                  : tab == 2
+                  ? 'Search history'
+                  : 'Search videos',
               prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: Theme.of(context).colorScheme.surface,
               suffixIcon: search.text.isEmpty
                   ? null
                   : IconButton(
+                      tooltip: 'Clear',
                       icon: const Icon(Icons.close),
                       onPressed: () {
                         search.clear();
                         changed();
                       },
                     ),
-              isDense: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(32),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(32),
-                borderSide: BorderSide(color: Theme.of(context).dividerColor),
-              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              border: pill(borderColorOf(context), 1),
+              enabledBorder: pill(borderColorOf(context), 1),
+              focusedBorder: pill(scheme.secondary, 2),
             ),
           ),
           if (access == 'limited')
@@ -165,50 +173,54 @@ class LibraryView extends StatelessWidget {
               onPressed: () => scan(request: true),
               child: const Text('Limited access · Select more videos'),
             ),
-          Row(
-            children: [
-              if (bucket != null) BackButton(onPressed: () => openFolder(null)),
-              Expanded(
-                child: Text(
-                  heading,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
+          Padding(
+            padding: const EdgeInsets.only(left: 6, bottom: 2),
+            child: Row(
+              children: [
+                if (bucket != null)
+                  BackButton(onPressed: () => openFolder(null)),
+                Expanded(
+                  child: Text(
+                    heading,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                '${list.length} video${list.length == 1 ? "" : "s"}',
-                style: const TextStyle(fontSize: 12),
-              ),
-              if (tab != 2)
-                PopupMenuButton<int>(
-                  tooltip: 'Sort',
-                  icon: const Icon(Icons.sort),
-                  initialValue: sort,
-                  onSelected: (i) {
-                    store.sort = i;
-                    changed();
-                    store.save();
-                  },
-                  itemBuilder: (_) => [
-                    for (int i = 0; i < sorts.length; i++)
-                      PopupMenuItem(value: i, child: Text(sorts[i])),
-                  ],
+                Text(
+                  '${list.length} video${list.length == 1 ? "" : "s"}',
+                  style: TextStyle(fontSize: 13, color: mutedColorOf(context)),
                 ),
-              if (tab != 1 || bucket != null)
-                IconButton(
-                  tooltip: grid ? 'List View' : 'Grid View',
-                  onPressed: () {
-                    store.grid = !grid;
-                    changed();
-                    store.save();
-                  },
-                  icon: Icon(grid ? Icons.list : Icons.grid_view),
-                ),
-            ],
+                if (tab != 2)
+                  PopupMenuButton<int>(
+                    tooltip: 'Sort',
+                    icon: const Icon(Icons.sort),
+                    initialValue: sort,
+                    onSelected: (i) {
+                      store.sort = i;
+                      changed();
+                      store.save();
+                    },
+                    itemBuilder: (_) => [
+                      for (int i = 0; i < sorts.length; i++)
+                        PopupMenuItem(value: i, child: Text(sorts[i])),
+                    ],
+                  ),
+                if (tab != 1 || bucket != null)
+                  IconButton(
+                    tooltip: grid ? 'List View' : 'Grid View',
+                    onPressed: () {
+                      store.grid = !grid;
+                      changed();
+                      store.save();
+                    },
+                    icon: Icon(grid ? Icons.list : Icons.grid_view),
+                  ),
+              ],
+            ),
           ),
           Expanded(
             child: RefreshIndicator(
@@ -237,19 +249,19 @@ class LibraryView extends StatelessWidget {
                   ? LayoutBuilder(
                       builder: (ctx, box) {
                         final cols = (box.maxWidth / 165).floor().clamp(2, 6);
-                        final width = (box.maxWidth - 8 * (cols - 1)) / cols;
+                        final width = (box.maxWidth - 10 * (cols - 1)) / cols;
                         return GridView.builder(
                           physics: const AlwaysScrollableScrollPhysics(),
                           itemCount: list.length,
                           gridDelegate:
                               SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: cols,
-                                crossAxisSpacing: 8,
-                                mainAxisSpacing: 8,
+                                crossAxisSpacing: 10,
+                                mainAxisSpacing: 10,
                                 mainAxisExtent:
-                                    (width - 12) * 9 / 16 +
-                                    22 +
-                                    MediaQuery.textScalerOf(ctx).scale(40),
+                                    (width - 20) * 9 / 16 +
+                                    32 +
+                                    MediaQuery.textScalerOf(ctx).scale(44),
                               ),
                           itemBuilder: (_, i) => tile(list[i]),
                         );
@@ -259,7 +271,7 @@ class LibraryView extends StatelessWidget {
                       physics: const AlwaysScrollableScrollPhysics(),
                       itemCount: list.length,
                       itemBuilder: (_, i) => Padding(
-                        padding: const EdgeInsets.only(bottom: 7),
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: tile(list[i]),
                       ),
                     ),
