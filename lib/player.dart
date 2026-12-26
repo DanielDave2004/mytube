@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import 'storage.dart' show media;
 import 'theme.dart';
 import 'video.dart';
 
@@ -31,6 +32,7 @@ class _PlayerPageState extends State<PlayerPage> {
   @override
   void initState() {
     super.initState();
+    unawaited(setVideoRotation(true));
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     player =
         widget.controller ??
@@ -41,6 +43,17 @@ class _PlayerPageState extends State<PlayerPage> {
       scheduleHide();
     } else {
       unawaited(startVideo());
+    }
+  }
+
+  Future<void> setVideoRotation(bool enabled) async {
+    try {
+      await media.invokeMethod<void>('setVideoRotation', enabled);
+    } on PlatformException catch (error) {
+      // Playback still works if the window manager refuses rotation.
+      debugPrint('Video rotation unavailable: $error');
+    } on MissingPluginException {
+      debugPrint('Video rotation requires the updated Android activity.');
     }
   }
 
@@ -58,6 +71,7 @@ class _PlayerPageState extends State<PlayerPage> {
   void stopPlayback() {
     if (exiting) return;
     exiting = true;
+    unawaited(setVideoRotation(false));
     hideTimer?.cancel();
     if (player.value.isInitialized) unawaited(player.pause());
   }
@@ -105,6 +119,7 @@ class _PlayerPageState extends State<PlayerPage> {
   @override
   void dispose() {
     hideTimer?.cancel();
+    if (!exiting) unawaited(setVideoRotation(false));
     player.removeListener(playbackChanged);
     unawaited(player.dispose());
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);

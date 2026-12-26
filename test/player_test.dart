@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mytube/player.dart';
+import 'package:mytube/storage.dart';
 
 import 'package:video_player/video_player.dart';
 import 'package:mytube/video.dart';
@@ -45,6 +46,21 @@ class TestController extends VideoPlayerController {
 }
 
 void main() {
+  late List<bool> rotationRequests;
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    rotationRequests = [];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(media, (call) async {
+      if (call.method == 'setVideoRotation') {
+        rotationRequests.add(call.arguments as bool);
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(media, null));
+  });
+
   for (final path in ['Android back', 'toolbar back', 'back during loading']) {
     testWidgets('$path stops the video and releases the player', (
       tester,
@@ -77,9 +93,24 @@ void main() {
           ),
         ),
       );
+      expect(rotationRequests, isEmpty);
       await tester.tap(find.text('Open video'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+      expect(rotationRequests, [true]);
+      if (!loading) {
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        await controller.seekTo(const Duration(seconds: 25));
+        for (final size in [const Size(360, 760), const Size(760, 360)]) {
+          tester.view.physicalSize = size;
+          await tester.pumpAndSettle();
+          expect(controller.value.position.inSeconds, 25);
+          expect(controller.value.isPlaying, isTrue);
+          expect(rotationRequests, [true]);
+        }
+      }
       if (path == 'toolbar back') {
         await tester.tap(find.byTooltip('Back'));
       } else {
@@ -93,6 +124,7 @@ void main() {
       expect(find.byType(PlayerPage), findsNothing);
       expect(controller.started, isFalse);
       expect(controller.released, isTrue);
+      expect(rotationRequests, [true, false]);
     });
   }
 
@@ -137,6 +169,7 @@ void main() {
     expect(find.byTooltip('Fit video'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     expect(controller.released, isTrue);
+    expect(rotationRequests, [true, false]);
     await tester.pump(const Duration(milliseconds: 500));
   });
 

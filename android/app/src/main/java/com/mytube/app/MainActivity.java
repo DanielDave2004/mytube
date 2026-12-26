@@ -1,6 +1,7 @@
 package com.mytube.app;
 
 import android.content.ContentUris;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -24,6 +25,20 @@ public class MainActivity extends FlutterActivity {
     private static final String VIDEO = Build.VERSION.SDK_INT >= 33
             ? "android.permission.READ_MEDIA_VIDEO" : "android.permission.READ_EXTERNAL_STORAGE";
 
+    private Integer orientationBeforeVideo;
+
+    private void setVideoRotation(boolean enabled) {
+        if (enabled && orientationBeforeVideo == null) {
+            // Only this activity follows the sensor. Leave system preferences alone.
+            int previous = getRequestedOrientation();
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR);
+            orientationBeforeVideo = previous;
+        } else if (!enabled && orientationBeforeVideo != null) {
+            setRequestedOrientation(orientationBeforeVideo);
+            orientationBeforeVideo = null;
+        }
+    }
+
     private String access() {
         if (checkSelfPermission(VIDEO) == PackageManager.PERMISSION_GRANTED) return "all";
         if (Build.VERSION.SDK_INT >= 34 && checkSelfPermission(SELECTED) == PackageManager.PERMISSION_GRANTED)
@@ -36,6 +51,14 @@ public class MainActivity extends FlutterActivity {
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "mytube/media")
             .setMethodCallHandler((call, result) -> {
                 switch (call.method) {
+                    case "setVideoRotation":
+                        try {
+                            setVideoRotation(Boolean.TRUE.equals(call.arguments));
+                            result.success(null);
+                        } catch (IllegalStateException e) {
+                            result.error("rotation", e.getMessage(), null);
+                        }
+                        break;
                     case "load":
                         result.success(getPreferences(MODE_PRIVATE).getString("library", "{}"));
                         break;
