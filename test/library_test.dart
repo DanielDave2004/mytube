@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mytube/main.dart';
 import 'package:mytube/storage.dart';
 import 'package:mytube/video.dart';
+import 'package:mytube/widgets.dart';
 
 void main() {
   testWidgets('restores original library data and saves changes', (
@@ -83,17 +84,34 @@ void main() {
     await tester.pumpWidget(const MyTube());
     await tester.pumpAndSettle();
     expect(find.text('City'), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(3));
+    expect(find.text('History'), findsNothing);
+    expect(find.text('Favorites'), findsNothing);
+    expect(tester.getSize(find.byType(Cover).first), const Size(76, 48));
     await tester.enterText(find.byType(TextField), 'coast');
     await tester.pumpAndSettle();
     expect(find.text('City'), findsNothing);
+    await tester.tap(find.byTooltip('Grid View'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GridView), findsOneWidget);
     await tester.tap(find.byTooltip('List View'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.star_border).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Favorites'));
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Favorites'));
     await tester.pumpAndSettle();
     expect(find.text('Coast'), findsOneWidget);
     expect(find.text('City'), findsNothing);
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'History'));
+    await tester.pumpAndSettle();
+    expect(find.text('No watch history'), findsOneWidget);
+    await tester.tap(find.text('Videos'));
+    await tester.pumpAndSettle();
+    expect(find.text('All Videos'), findsOneWidget);
     await tester.tap(find.text('Folders'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Camera'));
