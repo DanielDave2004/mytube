@@ -1,0 +1,31 @@
+name: mytube
+description: MyTube local Android video player and library. Portfolio demo.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  video_player: ^2.10.0
+
+dev_dependencies:
+  flutter_launcher_icons: ^0.14.4
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/images/app_icon/icon.png"
+  adaptive_icon_background: "#EF3038"
+  adaptive_icon_foreground: "assets/images/app_icon/icon_foreground.png"
+  adaptive_icon_foreground_inset: 14
