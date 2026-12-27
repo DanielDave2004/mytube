@@ -26,6 +26,8 @@ class MyTube extends StatefulWidget {
 }
 
 class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final _drawerRows = List.generate(tabs.length, (_) => GlobalKey());
   final nav = GlobalKey<NavigatorState>();
   final messenger = GlobalKey<ScaffoldMessengerState>();
   final search = TextEditingController();
@@ -89,6 +91,19 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  void _revealDrawerSelection(bool open) {
+    if (!open) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _scaffoldKey.currentState?.isDrawerOpen != true) return;
+      _drawerRows[tab].currentContext?.findRenderObject()?.showOnScreen(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  void _closeDrawer() => _scaffoldKey.currentState?.closeDrawer();
+
   void select(int index) => setState(() {
     tab = index;
     bucket = null;
@@ -112,9 +127,16 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
       builder: (context) => PopScope(
         canPop: bucket == null && tab == 0,
         onPopInvokedWithResult: (popped, result) {
-          if (!popped) select(bucket != null ? 1 : 0);
+          if (popped) return;
+          if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+            _closeDrawer();
+            return;
+          }
+          select(bucket != null ? 1 : 0);
         },
         child: Scaffold(
+          key: _scaffoldKey,
+          onDrawerChanged: _revealDrawerSelection,
           appBar: AppBar(
             title: const Text(
               'MyTube',
@@ -244,6 +266,7 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
     final folders = videos.map((v) => v.bucket).toSet().length;
     final counts = [videos.length, folders];
     Widget destination(int i) => Padding(
+      key: _drawerRows[i],
       padding: const EdgeInsets.only(bottom: 4),
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -262,8 +285,8 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
               )
             : null,
         onTap: () {
-          Navigator.pop(context);
-          select(i);
+          _closeDrawer();
+          if (tab != i) select(i);
         },
       ),
     );
@@ -276,82 +299,91 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: ListView(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: Image.asset(
-                            'assets/images/app_icon/icon.png',
-                            width: 48,
-                            height: 48,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'MyTube',
-                                style: TextStyle(
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Image.asset(
+                                'assets/images/app_icon/icon.png',
+                                width: 48,
+                                height: 48,
                               ),
-                              Text(
-                                'Your Video Library',
-                                style: TextStyle(fontSize: 12, color: muted),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'MyTube',
+                                    style: TextStyle(
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Your Video Library',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: muted,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                            IconButton(
+                              tooltip: 'Close Menu',
+                              icon: const Icon(Icons.close),
+                              onPressed: _closeDrawer,
+                            ),
+                          ],
                         ),
-                        IconButton(
-                          tooltip: 'Close Menu',
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(context),
+                      ),
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(4, 16, 4, 18),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                          horizontal: 4,
                         ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(4, 16, 4, 18),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 12,
-                      horizontal: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.surface,
-                      border: Border.all(color: border),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        statistic('Videos', videos.length),
+                        decoration: BoxDecoration(
+                          color: scheme.surface,
+                          border: Border.all(color: border),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            statistic('Videos', videos.length),
 
-                        statistic('Folders', folders),
-                      ],
-                    ),
+                            statistic('Folders', folders),
+                          ],
+                        ),
+                      ),
+                      Divider(height: 1, color: border),
+                      section('Library'),
+                      for (int i = 0; i < counts.length; i++) destination(i),
+                      Divider(height: 16, color: border),
+                      section('Management'),
+                      ListTile(
+                        leading: const Icon(Icons.refresh),
+                        title: const Text('Rescan Videos'),
+                        onTap: () {
+                          _closeDrawer();
+                          scan();
+                        },
+                      ),
+                      destination(2),
+                    ],
                   ),
-                  Divider(height: 1, color: border),
-                  section('Library'),
-                  for (int i = 0; i < counts.length; i++) destination(i),
-                  Divider(height: 16, color: border),
-                  section('Management'),
-                  ListTile(
-                    leading: const Icon(Icons.refresh),
-                    title: const Text('Rescan Videos'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      scan();
-                    },
-                  ),
-                  destination(2),
-                ],
+                ),
               ),
             ),
             Divider(height: 1, color: border),
