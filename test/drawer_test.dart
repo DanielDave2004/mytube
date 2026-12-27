@@ -29,6 +29,41 @@ void main() {
   int currentTab(WidgetTester tester) =>
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
 
+  testWidgets(
+    'Short drawer content stretches with its selection and springs back',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await launch(tester);
+      await openMenu(tester);
+      final tile = row('Videos');
+      final footer = find.text('Designed for offline viewing.');
+      final footerTop = tester.getTopLeft(footer);
+      final original = tester.getRect(tile);
+      final inkSurface = find
+          .ancestor(of: tile, matching: find.byType(Material))
+          .first;
+      final surface = tester.getRect(inkSurface);
+      final gesture = await tester.startGesture(original.center);
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 95));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(tester.getRect(tile).height, greaterThan(original.height));
+      expect(
+        tester.getRect(inkSurface).height / surface.height,
+        closeTo(tester.getRect(tile).height / original.height, 0.001),
+      );
+      expect(tester.getTopLeft(footer), footerTop);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(tile), original);
+      expect(tester.widget<ListTile>(tile).selected, isTrue);
+    },
+  );
+
   testWidgets('Closing the drawer with Back keeps the current tab', (
     tester,
   ) async {

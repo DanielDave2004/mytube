@@ -300,6 +300,9 @@ class _MyTubeState extends State<MyTube> with WidgetsBindingObserver {
           children: [
             Expanded(
               child: SingleChildScrollView(
+                // Allow Android's stretch effect even when every row fits.
+                physics: const AlwaysScrollableScrollPhysics(),
+                clipBehavior: Clip.hardEdge,
                 padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
                 child: Material(
                   type: MaterialType.transparency,
